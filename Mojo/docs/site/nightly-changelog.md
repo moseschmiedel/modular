@@ -106,6 +106,12 @@ This version is still a work in progress.
   explicitly unsafe, since the compiler cannot properly track lifetimes of
   values or enforce exclusivity checking through this origin.
 
+- `Atomic` has a new static `fetch_sub()` method that atomically subtracts
+  from a `Scalar` behind a pointer and returns the previous value:
+  `Atomic[Scalar[dtype]].fetch_sub(ptr, rhs)`. It completes the static pointer
+  API alongside `load()`, `store()`, `fetch_add()`, `compare_exchange()`,
+  `max()`, and `min()`.
+
 ## GPU programming
 
 ## Tooling changes

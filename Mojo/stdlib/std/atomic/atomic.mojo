@@ -318,6 +318,49 @@ struct Atomic[T: Deinitable & Movable, *, scope: StaticString = ""]:
         return Scalar[dtype](mlir_value=res)
 
     @staticmethod
+    @inline(.nodebug)
+    def fetch_sub[
+        dtype: DType, //, *, ordering: Ordering = _default_arithmetic_ordering
+    ](
+        ptr: MutPointer[Scalar[dtype], _, address_space=_],
+        rhs: Scalar[dtype],
+    ) -> Scalar[dtype] where (Self.T == Scalar[dtype]):
+        """Performs atomic in-place sub.
+
+        Atomically replaces the current value with the result of arithmetic
+        subtraction of the value and arg. That is, it performs atomic
+        post-decrement. The operation is a read-modify-write operation. Memory
+        is affected according to the value of order which is sequentially
+        consistent.
+
+        Parameters:
+            ordering: The memory ordering.
+
+        Args:
+            ptr: The source pointer.
+            rhs: Value to subtract.
+
+        Returns:
+            The original value before subtraction.
+        """
+        # Comptime interpreter doesn't support these operations.
+        if __is_run_in_comptime_interpreter:
+            var res = ptr[]
+            ptr[] -= rhs
+            return res
+
+        var res = __mlir_op.`pop.atomic.rmw`[
+            bin_op=__mlir_attr.`#pop.bin_op<sub>`,
+            ordering=ordering.__mlir_attr(),
+            syncscope=_get_kgen_string[Self.scope](),
+            _type=Scalar[dtype]._mlir_type,
+        ](
+            ptr.unsafe_bitcast[Scalar[dtype]._mlir_type]()._get_kgen_pointer(),
+            rhs._mlir_value,
+        )
+        return Scalar[dtype](mlir_value=res)
+
+    @staticmethod
     @inline(.always)
     def _xchg[
         dtype: DType, //, *, ordering: Ordering = _default_memory_ordering
@@ -471,20 +514,8 @@ struct Atomic[T: Deinitable & Movable, *, scope: StaticString = ""]:
         Returns:
             The original value before subtraction.
         """
-        # Comptime interpreter doesn't support these operations.
-        if __is_run_in_comptime_interpreter:
-            var res = self._value
-            self._value -= rhs
-            return res
-
-        var value_addr = Pointer(to=self._value._mlir_value)
-        var res = __mlir_op.`pop.atomic.rmw`[
-            bin_op=__mlir_attr.`#pop.bin_op<sub>`,
-            ordering=ordering.__mlir_attr(),
-            syncscope=_get_kgen_string[Self.scope](),
-            _type=Scalar[dtype]._mlir_type,
-        ](value_addr._get_kgen_pointer(), rhs._mlir_value)
-        return Scalar[dtype](mlir_value=res)
+        var value_addr = Pointer(to=self._value)
+        return type_of(self).fetch_sub[ordering=ordering](value_addr, rhs)
 
     @__allow_legacy_custom_self_type
     @inline(.always)

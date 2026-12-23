@@ -66,7 +66,8 @@ def test_ordering_stringable() raises:
 
 def _test_atomic[dtype: DType]() raises:
     comptime scalar = Scalar[dtype]
-    var atom = Atomic[scalar](3)
+    comptime AtomicType = Atomic[scalar]
+    var atom = AtomicType(3)
 
     assert_equal(atom.load(), scalar(3))
 
@@ -92,6 +93,34 @@ def _test_atomic[dtype: DType]() raises:
 
     atom.store(scalar(99))
     assert_equal(atom.load(), scalar(99))
+
+    var value = scalar(3)
+    var ptr = Pointer[scalar](to=value)
+
+    assert_equal(AtomicType.load(ptr), scalar(3))
+
+    var before = AtomicType.fetch_add(ptr, 1)
+    assert_equal(before, scalar(3))
+    assert_equal(value, scalar(4))
+
+    before = AtomicType.fetch_sub(ptr, 1)
+    assert_equal(before, scalar(4))
+    assert_equal(value, scalar(3))
+
+    AtomicType.max(ptr, scalar(0))
+    assert_equal(value, scalar(3))
+
+    AtomicType.max(ptr, scalar(42))
+    assert_equal(value, scalar(42))
+
+    AtomicType.min(ptr, scalar(3))
+    assert_equal(value, scalar(3))
+
+    AtomicType.min(ptr, scalar(0))
+    assert_equal(value, scalar(0))
+
+    AtomicType.store(ptr, scalar(99))
+    assert_equal(AtomicType.load(ptr), scalar(99))
 
 
 def test_atomic() raises:
